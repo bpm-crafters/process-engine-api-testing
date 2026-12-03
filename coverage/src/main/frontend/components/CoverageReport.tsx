@@ -17,101 +17,69 @@
  * limitations under the License.
  * #L%
  */
-import { h } from 'preact';
-import {useEffect, useMemo, useState} from "preact/hooks";
-import {computeCoverage} from "../util/ParsingUtils";
-import CoverageViewer from "./Viewer/CoverageViewer";
-import type {Report} from "../api/api";
-import ModelSelection from "./Viewer/ModelSelection";
-import RunSummary from "./Viewer/RunSummary";
+import { useMemo, useReducer } from 'preact/hooks';
+import { computeCoverage } from '../util/ParsingUtils';
+import { initialSelection, selectionReducer } from '../util/ReportSelection';
+import CoverageViewer from './Viewer/CoverageViewer';
+import type { Report } from '../api/api';
+import ModelSelection from './Viewer/ModelSelection';
+import RunSummary from './Viewer/RunSummary';
 
 interface Props {
     coverageData: Report;
-    colors: { green: number, yellow: number };
+    colors: { green: number; yellow: number };
     modelParam?: string | null;
+    onModelChange?: (key: string | null) => void;
 }
 
-const CoverageReport = (props: Props) => {
-
-    const modelParam = props.modelParam;
-    const coverage = useMemo(
-        () => computeCoverage(props.coverageData.suites, props.coverageData.models),
-        [props.coverageData]
-    );
-    const allModels = props.coverageData.models;
-
-    const [selectedModelKey, setSelectedModelKey] = useState<string | null>(null);
-    const selectedModel = useMemo(() => coverage.find((c) => c.key === selectedModelKey) || null, [coverage, selectedModelKey]);
-
-    const [selectedSuiteId, setSelectedSuiteId] = useState<string | undefined>();
-    const selectedSuite = useMemo(
-        () => selectedModel?.suites.find(suite => suite.id === selectedSuiteId),
-        [selectedModel, selectedSuiteId]
-    );
-
-    const [selectedRunId, setSelectedRunId] = useState<string | undefined>();
-    const selectedRun = useMemo(
-        () => selectedSuite?.runs.find(run => run.id === selectedRunId),
-        [selectedSuite, selectedRunId]
-    );
-
-    useEffect(() => {
-        if (modelParam && allModels.some((m) => m.key === modelParam)) {
-            setSelectedModelKey(modelParam);
-        }
-        if (allModels.length === 1) {
-            setSelectedModelKey(allModels[0].key)
-        }
-    }, [allModels, modelParam]);
-    useEffect(() => {
-        setSelectedRunId(undefined);
-    }, [selectedSuiteId]);
-    useEffect(() => {
-        setSelectedSuiteId(undefined);
-        setSelectedRunId(undefined);
-    }, [selectedModelKey]);
+const CoverageReport = ({ coverageData, colors, modelParam, onModelChange }: Props) => {
+    const coverage = useMemo(() => computeCoverage(coverageData.suites, coverageData.models), [coverageData]);
+    const [selection, dispatch] = useReducer(selectionReducer,
+        { models: coverageData.models, modelParam },
+        ({ models, modelParam }) => initialSelection(models, modelParam));
+    const selectedModel = coverage.find(model => model.key === selection.modelKey);
+    const selectedSuite = selectedModel?.suites.find(suite => suite.id === selection.suiteId);
+    const selectedRun = selectedSuite?.runs.find(run => run.id === selection.runId);
+    const selectModel = (key: string | null) => {
+        dispatch({ type: 'model', key });
+        onModelChange?.(key);
+    };
 
     return (
-        <div class="min-h-screen w-full bg-slate-50 text-slate-900 p-6">
+        <main class="min-h-screen w-full bg-slate-50 text-slate-900 p-6">
             <div class="max-w-5xl mx-auto space-y-6">
                 <header><h1 class="text-2xl font-semibold">Process test coverage</h1></header>
-                {props.coverageData.missingModels.length > 0 && <p role="status" class="p-4 bg-yellow-100 rounded-md">
-                    BPMN models could not be retrieved for: {props.coverageData.missingModels.join(', ')}.
+                {coverageData.missingModels.length > 0 && <p role="status" class="p-4 bg-yellow-100 rounded-md">
+                    BPMN models could not be retrieved for: {coverageData.missingModels.join(', ')}.
                     Their events are retained in report.json; diagrams and coverage totals are unavailable.
                 </p>}
-                {allModels.length === 0 && <p class="p-4 bg-white rounded-md">No BPMN models were available for this test run.</p>}
+                {coverageData.models.length === 0 && <p class="p-4 bg-white rounded-md">No BPMN models were available for this test run.</p>}
 
-                {!selectedModel ?
-                    <ModelSelection onModelSelected={model => setSelectedModelKey(model.key)} allModels={allModels} coverage={coverage} colors={props.colors} />
-                    : null
-                }
+                {!selectedModel && coverageData.models.length > 0 && <ModelSelection
+                    onModelSelected={model => selectModel(model.key)} allModels={coverageData.models}
+                    coverage={coverage} colors={colors} />}
 
-                {selectedModel ? (
-                    <>
-                        <header class="flex items-center justify-between">
-                            {allModels.length > 1 && !modelParam ? (
-                                <a
-                                    class="text-xs underline opacity-70 hover:opacity-100"
-                                    href={typeof location !== 'undefined' ? `${location.pathname}` : '#'}
-                                >
-                                    Back To Model Selection
-                                </a>
-                            ) : null}
-                        </header>
-                        <CoverageViewer selectedModel={selectedModel} selectedSuite={selectedSuite} selectedRun={selectedRun} />
-                        <RunSummary selectedModel={selectedModel} selectedSuiteId={selectedSuiteId} selectedRunId={selectedRunId}
-                                        onSuiteSelected={suiteId => {
-                                            if (suiteId === selectedSuiteId) {
-                                                setSelectedRunId(undefined);
-                                            } else {
-                                                setSelectedSuiteId(suiteId);
-                                            }
-                                        }} onRunSelected={runId => setSelectedRunId(runId)} colors={props.colors} />
-                    </>
-                    ) : null
-                }
+                {selectedModel && <>
+                    <header class="flex flex-wrap items-center justify-between gap-3">
+                        <h2 class="text-lg font-semibold break-all">{selectedModel.key}</h2>
+                        {coverageData.models.length > 1 && <button type="button"
+                            class="text-sm underline rounded-sm focus-visible:outline-2 focus-visible:outline-blue-600"
+                            onClick={() => selectModel(null)}>Back to model selection</button>}
+                    </header>
+                    <p class="text-sm text-gray-600 break-words" aria-live="polite">
+                        Showing: {selectedSuite ? selectedSuite.name : 'All tests'}{selectedRun ? ` → ${selectedRun.name}` : ''}
+                    </p>
+                    <CoverageViewer selectedModel={selectedModel} selectedSuite={selectedSuite} selectedRun={selectedRun} />
+                    <RunSummary selectedModel={selectedModel} selectedSuiteId={selection.suiteId}
+                        selectedRunId={selection.runId} expandedSuiteIds={selection.expandedSuiteIds}
+                        onOverviewSelected={() => dispatch({ type: 'overview' })}
+                        onSuiteToggled={suiteId => dispatch({ type: 'toggleSuite', suiteId })}
+                        onSuiteSelected={suiteId => dispatch({ type: 'suite', suiteId })}
+                        onRunSelected={(suiteId, runId) => dispatch({ type: 'run', suiteId, runId })}
+                        colors={colors} />
+                </>}
             </div>
-        </div>
+        </main>
     );
 };
 

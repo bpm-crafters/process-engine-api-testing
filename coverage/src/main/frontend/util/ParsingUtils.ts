@@ -17,36 +17,61 @@
  * limitations under the License.
  * #L%
  */
-import type { CoverageContainer, CoveredNode, Model, ParsedModel, ParsedSuite, ProcessEvent, Suite } from "../api/api.ts";
+import type { CoverageContainer, Model, ParsedModel, Run, Suite } from '../api/api.ts';
 
-function summarize(events: ProcessEvent[], model: Model): CoverageContainer {
-    const nodes = new Map<string, CoveredNode>();
-    const flows = new Set<string>();
-    for (const event of events) {
-        if (event.processModelKey !== model.key) continue;
-        const id = event.elementDefinitionKey;
-        if (event.type === 'SEQUENCE_FLOW_TAKE' && model.sequenceFlowIds.includes(id)) flows.add(id);
-        if (event.type !== 'SEQUENCE_FLOW_TAKE' && model.flowNodeIds.includes(id)) {
-            nodes.set(id, { id, ended: nodes.get(id)?.ended === true || event.type === 'FLOW_NODE_END' });
-        }
-    }
-    const total = model.flowNodeIds.length + model.sequenceFlowIds.length;
+type Visits = { nodes: Map<string, boolean>; flows: Set<string> };
+type SuiteVisits = { visits: Visits; runs: Map<Run, Visits> };
+const emptyVisits = (): Visits => ({ nodes: new Map(), flows: new Set() });
+
+function coverage(visits: Visits, total: number): CoverageContainer {
     return {
         totalElementCount: total,
-        coveredNodes: [...nodes.values()], coveredNodeCount: nodes.size,
-        coveredSequenceFlows: [...flows], coveredSequenceFlowCount: flows.size,
-        coverage: total === 0 ? 0 : (nodes.size + flows.size) / total,
+        coveredNodes: [...visits.nodes].map(([id, ended]) => ({ id, ended })),
+        coveredNodeCount: visits.nodes.size,
+        coveredSequenceFlows: [...visits.flows], coveredSequenceFlowCount: visits.flows.size,
+        coverage: total === 0 ? 0 : (visits.nodes.size + visits.flows.size) / total,
     };
 }
 
-export const computeCoverage = (suites: Suite[], models: Model[]): ParsedModel[] => models.map(model => {
-    const allEvents = suites.flatMap(suite => suite.runs.flatMap(run => run.events));
-    const parsedSuites: ParsedSuite[] = suites
-        .filter(suite => suite.runs.some(run => run.events.some(event => event.processModelKey === model.key)))
-        .map(suite => ({
-            id: suite.id, name: suite.name,
-            ...summarize(suite.runs.flatMap(run => run.events), model),
-            runs: suite.runs.map(run => ({ id: run.id, name: run.name, ...summarize(run.events, model) })),
-        }));
-    return { key: model.key, xml: model.xml, suites: parsedSuites, ...summarize(allEvents, model) };
-});
+/** Index events once and aggregate visits at invocation, class, and model scope together. */
+export function computeCoverage(suites: Suite[], models: Model[]): ParsedModel[] {
+    const index = new Map(models.map(model => [model.key, {
+        model, nodeIds: new Set(model.flowNodeIds), flowIds: new Set(model.sequenceFlowIds),
+        visits: emptyVisits(), suites: new Map<Suite, SuiteVisits>(),
+    }]));
+    for (const suite of suites) {
+        for (const run of suite.runs) {
+            for (const event of run.events) {
+                const entry = index.get(event.processModelKey);
+                if (!entry) continue;
+                let group = entry.suites.get(suite);
+                if (!group) {
+                    group = { visits: emptyVisits(), runs: new Map() };
+                    entry.suites.set(suite, group);
+                }
+                let visits = group.runs.get(run);
+                if (!visits) { visits = emptyVisits(); group.runs.set(run, visits); }
+                const id = event.elementDefinitionKey;
+                const isFlow = event.type === 'SEQUENCE_FLOW_TAKE';
+                if (isFlow ? !entry.flowIds.has(id) : !entry.nodeIds.has(id)) continue;
+                for (const target of [visits, group.visits, entry.visits]) {
+                    if (isFlow) target.flows.add(id);
+                    else target.nodes.set(id, target.nodes.get(id) === true || event.type === 'FLOW_NODE_END');
+                }
+            }
+        }
+    }
+    return models.map(model => {
+        const entry = index.get(model.key)!;
+        const total = entry.nodeIds.size + entry.flowIds.size;
+        return {
+            key: model.key, xml: model.xml, ...coverage(entry.visits, total),
+            suites: [...entry.suites].map(([suite, group]) => ({
+                id: suite.id, name: suite.name, ...coverage(group.visits, total),
+                runs: suite.runs.map(run => ({
+                    id: run.id, name: run.name, ...coverage(group.runs.get(run) ?? emptyVisits(), total),
+                })),
+            })),
+        };
+    });
+}

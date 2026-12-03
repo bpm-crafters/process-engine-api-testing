@@ -18,11 +18,11 @@
  * #L%
  */
 import { h } from 'preact';
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useMemo, useState } from 'preact/hooks';
 import {
     ZoomIn, ZoomOut, Focus, Download,
 } from 'lucide-preact';
-import BpmnViewer, { BpmnViewerData, BpmnViewerListener } from './BpmnViewer';
+import BpmnViewer, { type BpmnViewerData, type BpmnViewerListener } from './BpmnViewer';
 import type {ParsedModel, ParsedRun, ParsedSuite} from '../../api/api';
 import { downloadFile } from '../../util/FileUtils';
 
@@ -33,7 +33,6 @@ interface Props {
 }
 
 const CoverageViewer = ({ selectedModel, selectedSuite, selectedRun }: Props) => {
-    const [data, setData] = useState<BpmnViewerData | undefined>(undefined);
     const [bpmnListener, setBpmnListener] = useState<BpmnViewerListener | undefined>(undefined);
     const [showCoverage, setShowCoverage] = useState(true);
     const [showExpressions, setShowExpressions] = useState(false);
@@ -44,28 +43,14 @@ const CoverageViewer = ({ selectedModel, selectedSuite, selectedRun }: Props) =>
         }
     }, [selectedModel]);
 
-    useEffect(() => {
-        if (selectedRun && selectedModel) {
-            setData({
-                xml: selectedModel.xml,
-                highlightFlowNodes: selectedRun.coveredNodes.map(node => node.id),
-                highlightSequenceFlows: selectedRun.coveredSequenceFlows,
-            });
-        } else if (selectedSuite && selectedModel) {
-            setData({
-                xml: selectedModel.xml,
-                highlightFlowNodes: selectedSuite.runs.flatMap(run => run.coveredNodes).map(node => node.id),
-                highlightSequenceFlows: selectedSuite.runs.flatMap(run => run.coveredSequenceFlows),
-            });
-        } else if (selectedModel) {
-            setData({
-                xml: selectedModel.xml,
-                highlightFlowNodes: selectedModel.coveredNodes.map(node => node.id),
-                highlightSequenceFlows: selectedModel.coveredSequenceFlows,
-            });
-        } else {
-            setData(undefined);
-        }
+    const data = useMemo<BpmnViewerData | undefined>(() => {
+        if (!selectedModel) return undefined;
+        const scope = selectedRun ?? selectedSuite ?? selectedModel;
+        return {
+            xml: selectedModel.xml,
+            highlightFlowNodes: scope.coveredNodes.map(node => node.id),
+            highlightSequenceFlows: scope.coveredSequenceFlows,
+        };
     }, [selectedModel, selectedSuite, selectedRun]);
 
     if (!selectedModel) return null;
@@ -75,7 +60,7 @@ const CoverageViewer = ({ selectedModel, selectedSuite, selectedRun }: Props) =>
             <legend class="px-2 text-sm font-medium text-gray-700">
                 BPMN Coverage Viewer
             </legend>
-            <div class="flex items-center px-4 py-2 space-x-3 text-sm">
+            <div class="flex flex-wrap items-center px-4 py-2 gap-3 text-sm">
                 <label class="flex items-center space-x-1 text-gray-600">
                     <input
                         type="checkbox"

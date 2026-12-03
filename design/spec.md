@@ -477,6 +477,11 @@ version pinned in `packageManager`. It installs dependencies from `pnpm-lock.yam
 from disk without a server or CDN. Navigation groups models, complete test class paths (including
 nested tests), and invocation IDs. BPMN highlighting, zoom, model download, and standard sequence-flow
 expression overlays are retained; C7 transaction/listener/delegate overlays are excluded.
+The viewer imports XML only when the model changes; marker and expression-overlay updates preserve
+the canvas viewport. Class expansion is independent of the selected coverage scope. Keyboard-operable
+controls select class/test coverage, restore all-test coverage, and switch models even from a model
+link. Coverage aggregation indexes model and element IDs and processes events once across invocation,
+class, and model scopes.
 
 The JSON schema (version 1) exports `models`, `suites`, `runs`, and the core `ProcessEvent` fields.
 Reflection objects are converted to class names and method signatures. Multiple invocations retain

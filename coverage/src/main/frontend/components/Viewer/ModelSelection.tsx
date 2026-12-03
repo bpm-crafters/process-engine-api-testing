@@ -19,7 +19,7 @@
  */
 import {h} from "preact";
 import type {Model, ParsedModel} from "../../api/api";
-import {generateThumbnails} from "../../util/ThumbnailGenerator";
+import {useThumbnails} from "../../util/ThumbnailGenerator";
 
 interface Props {
     coverage: ParsedModel[];
@@ -32,7 +32,7 @@ const ModelSelection = ({ coverage, onModelSelected, allModels, colors }: Props)
 
     const width = allModels.length > 10 ? 130 : 260;
     const height = allModels.length > 10 ? 90 : 180;
-    const thumbs = generateThumbnails(allModels, width, height);
+    const thumbs = useThumbnails(allModels, width, height);
     const coverageColor = (percent: number) => {
         let coverageColor: string;
         if (percent >= colors.green) coverageColor = 'bg-green-200';

@@ -17,11 +17,12 @@
  * limitations under the License.
  * #L%
  */
+import type Canvas from 'diagram-js/lib/core/Canvas';
 import BpmnJS from 'bpmn-js/lib/Viewer';
-import {Model} from "../api/api";
+import type {Model} from "../api/api";
 import {useEffect, useState} from "preact/hooks";
 
-export function generateThumbnails(models: Model[], width = 300, height = 200) {
+export function useThumbnails(models: Model[], width = 300, height = 200) {
     const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
     useEffect(() => {
@@ -50,15 +51,16 @@ export function generateThumbnails(models: Model[], width = 300, height = 200) {
 
             try {
                 for (const m of models) {
+                    if (cancelled) break;
                     try {
                         await viewer.importXML(m.xml);
-                        const canvas = (viewer as any).get('canvas');
+                        const canvas = viewer.get<Canvas>('canvas');
                         // adjust to box
-                        canvas.zoom('fit-viewport', 'auto');
+                        canvas.zoom('fit-viewport', { x: width / 2, y: height / 2 });
                         // wait for rendering
                         await new Promise((r) => requestAnimationFrame(() => r(null)));
 
-                        const { svg } = await (viewer as any).saveSVG({ format: true });
+                        const { svg } = await viewer.saveSVG();
                         // data url without need for base64 encoding
                         map[m.key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
                         if (cancelled) break;
@@ -69,7 +71,7 @@ export function generateThumbnails(models: Model[], width = 300, height = 200) {
                     }
                 }
             } finally {
-                try { (viewer as any).destroy(); } catch {}
+                try { viewer.destroy(); } catch {}
                 container.remove();
             }
 

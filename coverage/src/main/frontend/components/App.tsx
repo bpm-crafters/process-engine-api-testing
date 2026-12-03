@@ -28,6 +28,11 @@ const App = () => {
         const text = document.getElementById('coverage-data')?.textContent ?? '';
         return text.trim().startsWith('{{') ? empty : JSON.parse(text) as Report;
     }, []);
-    return <CoverageReport coverageData={data} colors={{ green: 0.9, yellow: 0.5 }} modelParam={modelParam} />;
+    return <CoverageReport coverageData={data} colors={{ green: 0.9, yellow: 0.5 }} modelParam={modelParam} onModelChange={key => {
+        const url = new URL(location.href);
+        if (key) url.searchParams.set('model', key);
+        else url.searchParams.delete('model');
+        history.replaceState(null, '', url);
+    }} />;
 };
 export default App;

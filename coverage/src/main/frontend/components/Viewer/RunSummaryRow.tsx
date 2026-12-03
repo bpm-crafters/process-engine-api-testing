@@ -17,57 +17,41 @@
  * limitations under the License.
  * #L%
  */
-import { h } from 'preact';
 import { CheckSquare, ChevronDown, ChevronRight } from 'lucide-preact';
-import type {ParsedRun, ParsedSuite} from '../../api/api';
+import type { ParsedRun, ParsedSuite } from '../../api/api';
 
 interface Props {
     selected: boolean;
     type: 'suite' | 'run';
     model: ParsedSuite | ParsedRun;
     onClick: () => void;
-    colors: { green: number, yellow: number };
+    expanded?: boolean;
+    onToggle?: () => void;
+    colors: { green: number; yellow: number };
 }
 
-const RunSummaryRow = ({ selected, type, model, onClick, colors }: Props) => {
-    const coverage = model.coverage;
-    const covered = model.coveredNodeCount + model.coveredSequenceFlowCount;
-    const total = model.totalElementCount;
-    const name = model.name;
-
-    const Icon = type === 'suite' ? (selected ? ChevronDown : ChevronRight) : CheckSquare;
-
-    let coverageColor: string;
-    if (coverage >= colors.green) coverageColor = 'bg-green-200';
-    else if (coverage >= colors.yellow) coverageColor = 'bg-yellow-200';
-    else coverageColor = 'bg-red-200';
-
-    return (
-        <tr
-            onClick={onClick}
-            class={`cursor-pointer transition-colors ${
-                selected ? 'bg-gray-300 font-semibold' : 'hover:bg-gray-100'
-            }`}
-        >
-            <td
-                class={`text-left truncate py-2 ${
-                    type === 'run' ? 'pl-8' : 'pl-0'
-                }`}
-            >
-                <div class="flex items-center overflow-hidden">
-                    <Icon class="w-4 h-4 mr-2 text-gray-600 shrink-0" />
-                    <span className="truncate">{name}</span>
-                </div>
-            </td>
-
-            <td class="text-right">{covered}</td>
-            <td class="text-right">{total}</td>
-            <td />
-            <td class={`text-right ${coverageColor} whitespace-nowrap`}>
-                {(coverage * 100).toFixed(2)}%
-            </td>
-        </tr>
-    );
+const RunSummaryRow = ({ selected, type, model, onClick, expanded, onToggle, colors }: Props) => {
+    const coverageColor = model.coverage >= colors.green ? 'bg-green-200'
+        : model.coverage >= colors.yellow ? 'bg-yellow-200' : 'bg-red-200';
+    const Chevron = expanded ? ChevronDown : ChevronRight;
+    return <tr class={selected ? 'bg-gray-200 font-semibold' : 'hover:bg-gray-100'}>
+        <td class={`text-left py-2 ${type === 'run' ? 'pl-8' : ''}`}>
+            <div class="flex items-start gap-2">
+                {type === 'suite' ? <button type="button" onClick={onToggle} aria-expanded={expanded}
+                    aria-label={`${expanded ? 'Collapse' : 'Expand'} class ${model.name}`}
+                    class="shrink-0 p-1 rounded-sm focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <Chevron size={16} aria-hidden="true" />
+                </button> : <CheckSquare size={16} class="shrink-0 mt-1 text-gray-600" aria-hidden="true" />}
+                <button type="button" onClick={onClick} aria-pressed={selected} title={model.name}
+                    class="min-w-0 text-left py-1 px-1 rounded-sm break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-blue-600">
+                    {model.name}
+                </button>
+            </div>
+        </td>
+        <td class="text-right">{model.coveredNodeCount + model.coveredSequenceFlowCount}</td>
+        <td class="text-right">{model.totalElementCount}</td>
+        <td class={`text-right ${coverageColor} whitespace-nowrap`}>{(model.coverage * 100).toFixed(2)}%</td>
+    </tr>;
 };
 
 export default RunSummaryRow;

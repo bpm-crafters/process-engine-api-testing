@@ -17,89 +17,52 @@
  * limitations under the License.
  * #L%
  */
-import { h } from 'preact';
-import { ParsedModel } from '../../api/api';
+import { Fragment } from 'preact';
+import type { ParsedModel } from '../../api/api';
 import RunSummaryRow from './RunSummaryRow';
 
 interface Props {
     selectedModel: ParsedModel;
-    selectedSuiteId: string | undefined;
-    selectedRunId: string | undefined;
+    selectedSuiteId?: string;
+    selectedRunId?: string;
+    expandedSuiteIds: ReadonlySet<string>;
+    onOverviewSelected: () => void;
+    onSuiteToggled: (suiteId: string) => void;
     onSuiteSelected: (suiteId: string) => void;
-    onRunSelected: (runId: string) => void;
-    colors: { green: number, yellow: number };
+    onRunSelected: (suiteId: string, runId: string) => void;
+    colors: { green: number; yellow: number };
 }
 
-const RunSummary = (props: Props) => {
-    return (
-        <fieldset class="border border-gray-300 rounded-md p-4">
-            <legend class="px-2 text-sm font-medium text-gray-700">
-                Run Selection
-            </legend>
-            <table className="table-fixed w-full border border-divider rounded-md overflow-hidden">
-                <colgroup>
-                    <col className="w-full" />
-                    <col className="w-16" />
-                    <col className="w-16" />
-                    <col className="w-4" />
-                    <col className="w-20" />
-                </colgroup>
-
-                <thead>
-                    <tr className="bg-divider">
-                        <th aria-hidden className="p-4" />
-                        <th className="text-right">
-                            <span>Covered</span>
-                        </th>
-                        <th className="text-right">
-                            <span>Total</span>
-                        </th>
-                        <th aria-hidden />
-                        <th className="text-right">Coverage</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    <tr>
-                        <td className="h-2" colSpan={99} />
-                    </tr>
-
-                {props.selectedModel.suites.length === 0 && (
-                    <tr>
-                        <td colSpan={99} className="text-center font-bold p-4">
-                            This model contains no test runs.
-                        </td>
-                    </tr>
-                )}
-
-                {props.selectedModel.suites.map(suite => (
-                    <>
-                    <RunSummaryRow
-                        type="suite"
-                        selected={props.selectedSuiteId === suite.id && !props.selectedRunId}
-                        model={suite}
-                        onClick={() => props.onSuiteSelected(suite.id)}
-                        colors={props.colors}
-                    />
-                    {props.selectedSuiteId === suite.id && suite.runs.map(run => (
-                        <RunSummaryRow
-                            type="run"
-                            selected={props.selectedRunId === run.id}
-                            model={run}
-                            onClick={() => props.onRunSelected(run.id)}
-                            colors={props.colors}
-                        />
-                    ))}
-                    </>
-                ))}
-
-                <tr>
-                    <td className="h-2" colSpan={99} />
-                </tr>
-                </tbody>
-            </table>
-        </fieldset>
-    );
-};
+const RunSummary = (props: Props) => <fieldset class="border border-gray-300 rounded-md p-4">
+    <legend class="px-2 text-sm font-medium text-gray-700">Test coverage</legend>
+    <button type="button" onClick={props.onOverviewSelected} aria-pressed={!props.selectedSuiteId}
+        class="mb-3 px-3 py-1 border rounded-sm aria-pressed:bg-gray-200 focus-visible:outline-2 focus-visible:outline-blue-600">
+        All tests
+    </button>
+    <table class="table-fixed w-full">
+        <caption class="sr-only">Coverage by test class and invocation for {props.selectedModel.key}</caption>
+        <colgroup><col /><col class="w-16" /><col class="w-16" /><col class="w-24" /></colgroup>
+        <thead><tr class="bg-divider">
+            <th scope="col" class="text-left py-2">Class / test</th>
+            <th scope="col" class="text-right">Covered</th>
+            <th scope="col" class="text-right">Total</th>
+            <th scope="col" class="text-right">Coverage</th>
+        </tr></thead>
+        <tbody>
+            {props.selectedModel.suites.length === 0 && <tr><td colSpan={4} class="text-center p-4">
+                This model contains no test runs.
+            </td></tr>}
+            {props.selectedModel.suites.map(suite => <Fragment key={suite.id}>
+                <RunSummaryRow type="suite" selected={props.selectedSuiteId === suite.id && !props.selectedRunId}
+                    expanded={props.expandedSuiteIds.has(suite.id)} model={suite}
+                    onToggle={() => props.onSuiteToggled(suite.id)}
+                    onClick={() => props.onSuiteSelected(suite.id)} colors={props.colors} />
+                {props.expandedSuiteIds.has(suite.id) && suite.runs.map(run => <RunSummaryRow key={run.id}
+                    type="run" selected={props.selectedSuiteId === suite.id && props.selectedRunId === run.id} model={run}
+                    onClick={() => props.onRunSelected(suite.id, run.id)} colors={props.colors} />)}
+            </Fragment>)}
+        </tbody>
+    </table>
+</fieldset>;
 
 export default RunSummary;

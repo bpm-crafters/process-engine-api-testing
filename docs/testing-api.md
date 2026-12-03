@@ -206,6 +206,11 @@ JUnit extension writes a combined report after all test classes and nested tests
   further processing.
 - `target/process-test-coverage/THIRD-PARTY-NOTICES.txt`: licenses for the included report frontend.
 
+In the report, expand a class using its chevron and select a class or test name to filter the diagram.
+Use **All tests** to restore the model's combined coverage. Selection and display toggles preserve
+zoom and pan. The model selection button remains available when opening a `?model=...` link.
+All selection controls support keyboard navigation.
+
 Configure the directory with `-Dprocess-engine-api-testing.coverage.output-directory=...`.
 The report is standalone and works without a web server or internet connection. Coverage counts
 unique visited flow nodes and sequence flows against all such elements in the retrieved model.
