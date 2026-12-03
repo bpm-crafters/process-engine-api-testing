@@ -1,5 +1,6 @@
 target/
 node_modules/
+.frontend/
 
 pom.xml.tag
 pom.xml.releaseBackup

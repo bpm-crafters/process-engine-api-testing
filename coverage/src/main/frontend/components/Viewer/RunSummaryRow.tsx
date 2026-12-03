@@ -50,7 +50,11 @@ const RunSummaryRow = ({ selected, type, model, onClick, expanded, onToggle, col
         </td>
         <td class="text-right">{model.coveredNodeCount + model.coveredSequenceFlowCount}</td>
         <td class="text-right">{model.totalElementCount}</td>
-        <td class={`text-right ${coverageColor} whitespace-nowrap`}>{(model.coverage * 100).toFixed(2)}%</td>
+        <td class="text-right pl-3 whitespace-nowrap">
+            <span class={`inline-block rounded-sm px-2 py-1 ${coverageColor}`}>
+                {(model.coverage * 100).toFixed(2)}%
+            </span>
+        </td>
     </tr>;
 };
 

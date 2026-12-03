@@ -43,7 +43,8 @@
         <configuration>
           <nodeVersion>v26.14.0</nodeVersion>
           <corepackVersion>v0.36.0</corepackVersion>
-          <installDirectory>${project.build.directory}/frontend</installDirectory>
+          <!-- Preserve the managed tools across mvn clean; the installer checks pinned versions. -->
+          <installDirectory>${project.basedir}/.frontend</installDirectory>
         </configuration>
         <executions>
           <execution>

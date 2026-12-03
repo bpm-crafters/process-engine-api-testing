@@ -471,7 +471,9 @@ data objects, and other processes. DOCTYPEs and external entity resolution are d
 
 The frontend is adapted from the C7 process-test-coverage report-generator, retaining upstream
 license notices. It is built with Preact, Vite, Tailwind, and bpmn-js, and packaged as an inline HTML
-template in the coverage JAR. Maven installs pinned local Node LTS/Corepack tools and runs the pnpm
+template in the coverage JAR. Maven caches pinned local Node LTS/Corepack tools in `coverage/.frontend/`,
+outside `target` so clean builds preserve them. The plugin reuses matching versions and replaces them
+when a pinned version changes. Maven runs the pnpm
 version pinned in `packageManager`. It installs dependencies from `pnpm-lock.yaml` with
 `--frozen-lockfile`, type-checks/builds the viewer, and runs its coverage calculation tests. The generated report opens
 from disk without a server or CDN. Navigation groups models, complete test class paths (including

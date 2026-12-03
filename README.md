@@ -17,8 +17,9 @@ The documentation is available [here](https://bpm-crafters.github.io/process-eng
 Run `./mvnw clean package` to build the library and the standalone coverage report frontend. Kotlin
 compilation is explicitly bound before Java compilation for both production and test sources.
 Both compilers target the Java 21 API, including when Maven runs on a newer JDK. The coverage
-module downloads its pinned Node LTS and Corepack versions locally and uses pnpm with a frozen
-lockfile; a global Node or pnpm installation is not required for Maven builds.
+module caches its pinned Node LTS and Corepack versions in `coverage/.frontend/` and uses pnpm with a
+frozen lockfile; a global Node or pnpm installation is not required for Maven builds. The cache survives
+`mvn clean`. Matching versions are reused; changing a pinned version installs the requested replacement.
 
 For frontend development, use the Node version in `coverage/.node-version` and the pnpm version in
 `coverage/package.json`. From `coverage`, run `corepack pnpm install --frozen-lockfile`, then

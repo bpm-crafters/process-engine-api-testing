@@ -43,10 +43,10 @@ const RunSummary = (props: Props) => <fieldset class="border border-gray-300 rou
         <caption class="sr-only">Coverage by test class and invocation for {props.selectedModel.key}</caption>
         <colgroup><col /><col class="w-16" /><col class="w-16" /><col class="w-24" /></colgroup>
         <thead><tr class="bg-divider">
-            <th scope="col" class="text-left py-2">Class / test</th>
+            <th scope="col" class="text-left py-2 pl-3">Class / test</th>
             <th scope="col" class="text-right">Covered</th>
             <th scope="col" class="text-right">Total</th>
-            <th scope="col" class="text-right">Coverage</th>
+            <th scope="col" class="text-right pr-2">Coverage</th>
         </tr></thead>
         <tbody>
             {props.selectedModel.suites.length === 0 && <tr><td colSpan={4} class="text-center p-4">
