@@ -20,7 +20,7 @@ interface ProcessTestContext : AutoCloseable {
   fun runtime(): ProcessTestRuntimeApis
 
   /**
-   * Returns snapshot-only process and task queries.
+   * Returns snapshot-only process, task, and BPMN model queries.
    */
   fun query(): ProcessTestQueryApi
 

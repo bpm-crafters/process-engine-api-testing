@@ -194,3 +194,31 @@ contains abstract compatibility suites for user-task paths, user-task assignment
 signals, timers, external tasks, and alternate starts. A concrete adapter test selects its
 initializer and supplies a logical fixture mapping to its own BPMN resources. This verifies the
 adapter integration without exposing engine types in the shared contract.
+
+## Coverage reports
+
+When the selected adapter forwards coverage events and supports querying its BPMN models, the
+JUnit extension writes a combined report after all test classes and nested tests finish:
+
+- `target/process-test-coverage/report.html`: open directly in a browser to select a model, class
+  hierarchy, and test invocation, and inspect highlighted BPMN nodes and sequence flows.
+- `target/process-test-coverage/report.json`: model XML and events with class/method identities for
+  further processing.
+- `target/process-test-coverage/THIRD-PARTY-NOTICES.txt`: licenses for the included report frontend.
+
+Configure the directory with `-Dprocess-engine-api-testing.coverage.output-directory=...`.
+The report is standalone and works without a web server or internet connection. Coverage counts
+unique visited flow nodes and sequence flows against all such elements in the retrieved model.
+Repeated and parameterized invocations retain their own identities. After each test, the extension
+queries models referenced by its coverage events before closing the engine context. If XML cannot be retrieved, the report lists the missing model and preserves its events
+in JSON.
+
+Adapter initializers receive an invocation-bound `request.eventCollector`. Their engine listeners
+call `record(ProcessEvent(...))` without supplying test class or method metadata. The context's
+`ProcessTestQueryApi.getProcessModelXml(processModelKey)` supplies BPMN XML from the engine when
+queried at test teardown. Each distinct key is queried once per invocation that emits events for it.
+The query's default returns `null` for adapters without model retrieval support.
+
+Different XML retrieved under the same model key is rejected rather than combined into one diagram.
+Deployments without coverage events are not included. Multiple test JVMs need separate output
+directories; report merging is not implemented.

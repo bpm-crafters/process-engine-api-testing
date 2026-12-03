@@ -420,6 +420,79 @@ Resolution failures must include:
 - discovered qualifiers
 - initializer implementation class names
 
+### 15.8 Coverage collection proof of concept
+
+The core bootstrap package defines the framework-independent `EventCollector.record(ProcessEvent)`
+sink. Events describe flow-node start/end and sequence-flow traversal, including element and model
+keys, element type, and timestamp. The `coverage` module depends on core and owns aggregation.
+
+`CoverageCollector` aggregates events across the Jupiter execution, including all test classes and
+nested tests. It creates invocation-bound sinks with `forExecution(TestExecution)`. Each recorded
+event retains its invocation identity: unique ID, classes ordered from outermost to innermost,
+and test method. Collection is thread-safe; bound sinks retain their attribution when handed to
+asynchronous workers. Event producers receive only `EventCollector`, without JUnit metadata.
+
+`ProcessTestInitializerExtension` stores one collector in the root extension context and supplies
+an invocation-bound sink through `ProcessTestInitializationRequest.eventCollector`. It finds a
+`ProcessTestContextAware` receiver from innermost to outermost test instance. Initializer selection
+still follows section 15.4, without scanning enclosing classes.
+
+`CoverageCollector` implements `AutoCloseable`. Root-store shutdown invokes `close()` with JUnit's
+standard automatic resource closing enabled. Closing freezes collection and invokes an injected
+reporting callback once with an unmodifiable, detached snapshot, even for an empty run. Further
+recording fails. Reporting failures propagate and are not retried on subsequent closes. `events()`
+remains available for snapshot inspection. Async work must finish before shutdown; the collector
+does not join workers. Class teardown must not remove or close the shared collector.
+
+The default reporting callback writes `report.html`, `report.json`, and third-party notices to
+`target/process-test-coverage`. The output directory is configurable with the system property
+`process-engine-api-testing.coverage.output-directory`. A custom callback receives a `CoverageReport`
+containing executions, recorded events, and retrieved models. Report output is per Jupiter execution;
+separate JVM forks must use separate directories until a report merger is implemented.
+
+Event producers only call `EventCollector.record(ProcessEvent)`. The collector's `collectModels`
+operation identifies distinct model keys from one invocation's recorded events and queries their XML
+through `ProcessTestContext.query().getProcessModelXml(key)`. The extension invokes this after each
+test, before closing its scenario context. Contexts are closed even if model retrieval fails; a cleanup
+failure is suppressed onto a retrieval failure when both occur. Root shutdown uses detached snapshots
+and never queries a closed context or retains an engine context.
+
+Only models referenced by that invocation's events are queried. The same key is queried through each
+invocation's own context so a different engine or deployed version cannot be masked by a global cache.
+A query returns `null` when the XML is unavailable or retrieval is unsupported; events remain in the
+report and the missing model is identified. Adapters implementing coverage should implement the query.
+Ambiguous versions must not silently choose an arbitrary version. A model key must match a BPMN process
+ID. Identical XML is deduplicated across tests; different XML under one key is rejected to avoid mixing
+incompatible versions. Deployments with no coverage events are not discovered by this lookup.
+
+Counting uses BPMN XML through the JDK XML parser, without engine classes. The denominator consists
+of flow nodes and sequence flows within that process and its subprocesses, excluding annotations,
+data objects, and other processes. DOCTYPEs and external entity resolution are disabled.
+
+The frontend is adapted from the C7 process-test-coverage report-generator, retaining upstream
+license notices. It is built with Preact, Vite, Tailwind, and bpmn-js, and packaged as an inline HTML
+template in the coverage JAR. Maven installs pinned local Node LTS/Corepack tools and runs the pnpm
+version pinned in `packageManager`. It installs dependencies from `pnpm-lock.yaml` with
+`--frozen-lockfile`, type-checks/builds the viewer, and runs its coverage calculation tests. The generated report opens
+from disk without a server or CDN. Navigation groups models, complete test class paths (including
+nested tests), and invocation IDs. BPMN highlighting, zoom, model download, and standard sequence-flow
+expression overlays are retained; C7 transaction/listener/delegate overlays are excluded.
+
+The JSON schema (version 1) exports `models`, `suites`, `runs`, and the core `ProcessEvent` fields.
+Reflection objects are converted to class names and method signatures. Multiple invocations retain
+their unique IDs, including zero-event invocations. Coverage deduplicates visited element IDs, counts
+both start and end events as node visits, and uses the complete retrieved model as the denominator.
+Unknown event element IDs do not inflate coverage. Empty models have zero coverage. Missing XML is
+listed in `missingModels`, retains its events in JSON, and is shown explicitly in the frontend;
+coverage totals are never inferred from visited elements. Embedded JSON is escaped to prevent BPMN
+labels or other text from terminating the HTML script data element.
+
+Adapter follow-on: consume the initializer request's event sink, connect engine listeners to `record`,
+and implement `ProcessTestQueryApi.getProcessModelXml` to retrieve XML from the scenario's engine.
+No C7/C8 classes belong in the shared contracts.
+Merging separate-JVM reports and enforcement of an individual method's event-emission window remain
+follow-on work.
+
 ## 16. Deployment Model
 
 Deployment remains an explicit test action. It is not implicit initializer behavior.
