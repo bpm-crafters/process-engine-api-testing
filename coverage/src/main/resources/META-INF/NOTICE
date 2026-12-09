@@ -1,0 +1,8 @@
+The coverage report frontend is adapted from Camunda Process Test Coverage / FlowCov,
+as maintained in holunda/c7, c7-testing/c7-process-test-coverage/extension/report-generator.
+Original frontend copyright: Camunda (2019–2024) and contributors, including FlowSquad GmbH.
+Licensed under the Apache License, Version 2.0; see LICENSES/process-test-coverage-LICENSE.txt.
+Original copyright and license headers are retained in adapted source files.
+
+The packaged frontend includes bpmn-js, diagram-js, and their dependencies.
+Their license notices are retained in the generated distribution; see also THIRD-PARTY-NOTICES.txt.

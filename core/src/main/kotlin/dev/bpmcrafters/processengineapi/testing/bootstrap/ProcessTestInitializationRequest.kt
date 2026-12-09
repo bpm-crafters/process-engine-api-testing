@@ -14,6 +14,10 @@ data class ProcessTestInitializationRequest(
    */
   val testClass: Class<*>,
   /**
+   * The event collector for process events.
+   */
+  val eventCollector: EventCollector = EventCollector {  },
+  /**
    * Adapter-specific configuration parsed from [UseProcessTestInitializer].
    */
   val configuration: Map<String, String> = emptyMap(),

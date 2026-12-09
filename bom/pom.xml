@@ -23,6 +23,11 @@
       </dependency>
       <dependency>
         <groupId>dev.bpm-crafters.process-engine-api-testing</groupId>
+        <artifactId>process-engine-api-testing-coverage</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.bpm-crafters.process-engine-api-testing</groupId>
         <artifactId>process-engine-api-testing-jgiven</artifactId>
         <version>${project.version}</version>
       </dependency>

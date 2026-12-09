@@ -16,10 +16,14 @@ import dev.bpmcrafters.processengineapi.testing.api.ProcessTestCapabilities;
 import dev.bpmcrafters.processengineapi.testing.api.ProcessTestContext;
 import dev.bpmcrafters.processengineapi.testing.api.ProcessTestQueryApi;
 import dev.bpmcrafters.processengineapi.testing.api.ProcessTestRuntimeApis;
+import dev.bpmcrafters.processengineapi.testing.bootstrap.EventCollector;
+import dev.bpmcrafters.processengineapi.testing.bootstrap.EventType;
+import dev.bpmcrafters.processengineapi.testing.bootstrap.ProcessEvent;
 import dev.bpmcrafters.processengineapi.testing.bootstrap.ProcessTestInitializationRequest;
 import dev.bpmcrafters.processengineapi.testing.bootstrap.ProcessTestInitializer;
 
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -51,6 +55,7 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
     ProcessInformation process = new ProcessInformation("order-1", Map.of());
     TaskInformation serviceTask = new TaskInformation("service-task-1", Map.of());
     TaskInformation userTask = new TaskInformation("user-task-1", Map.of());
+    EventCollector eventCollector = request.getEventCollector();
 
     when(context.runtime()).thenReturn(runtimeApis);
     when(context.assertions()).thenReturn(assertApi);
@@ -62,8 +67,20 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
     when(runtimeApis.userTaskCompletionApi()).thenReturn(userTaskCompletionApi);
     when(deploymentApi.deploy(any(DeployBundleCommand.class)))
       .thenReturn(CompletableFuture.completedFuture(mock(DeploymentInformation.class)));
+    when(queryApi.getProcessModelXml("order"))
+      .thenAnswer(invocation -> {
+        try (var resource = getClass().getClassLoader().getResourceAsStream("processes/order.bpmn")) {
+          return new String(java.util.Objects.requireNonNull(resource).readAllBytes(), StandardCharsets.UTF_8);
+        }
+      });
     when(startProcessApi.startProcess(any(StartProcessCommand.class)))
-      .thenReturn(CompletableFuture.completedFuture(process));
+      .thenAnswer(invocation -> CompletableFuture.supplyAsync(() -> {
+        if (!"false".equals(request.getConfiguration().get("coverage"))) {
+          eventCollector.record(new ProcessEvent(
+            EventType.FLOW_NODE_START, "start", "startEvent", "order", 0L));
+        }
+        return process;
+      }));
     when(serviceTaskCompletionApi.completeTask(any(CompleteTaskCmd.class)))
       .thenReturn(CompletableFuture.completedFuture(Empty.INSTANCE));
     when(userTaskCompletionApi.completeTask(any(CompleteTaskCmd.class)))
@@ -79,7 +96,8 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
       startProcessApi,
       serviceTaskCompletionApi,
       userTaskCompletionApi,
-      assertApi
+      assertApi,
+      queryApi
     );
     return context;
   }
@@ -96,6 +114,7 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
     final ServiceTaskCompletionApi serviceTaskCompletionApi;
     final UserTaskCompletionApi userTaskCompletionApi;
     final ProcessTestAssertApi assertApi;
+    final ProcessTestQueryApi queryApi;
 
     ScenarioMocks(
       ProcessTestContext context,
@@ -104,7 +123,8 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
       StartProcessApi startProcessApi,
       ServiceTaskCompletionApi serviceTaskCompletionApi,
       UserTaskCompletionApi userTaskCompletionApi,
-      ProcessTestAssertApi assertApi
+      ProcessTestAssertApi assertApi,
+      ProcessTestQueryApi queryApi
     ) {
       this.context = context;
       this.runtimeApis = runtimeApis;
@@ -113,6 +133,7 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
       this.serviceTaskCompletionApi = serviceTaskCompletionApi;
       this.userTaskCompletionApi = userTaskCompletionApi;
       this.assertApi = assertApi;
+      this.queryApi = queryApi;
     }
   }
 }
