@@ -7,6 +7,7 @@ import java.util.List.copyOf
 
 /**
  * Accumulates coverage across a test run and reports a final snapshot when closed.
+ * Runs without recorded events produce no report.
  * By default, writes standalone HTML and JSON reports. Supply a callback to replace reporting.
  */
 class CoverageCollector(
@@ -60,6 +61,7 @@ class CoverageCollector(
     val snapshot = synchronized(recordedEvents) {
       if (closed) return
       closed = true
+      if (recordedEvents.isEmpty()) return
       CoverageReport(copyOf(executions.values), copyOf(recordedEvents), copyOf(models.values))
     }
     report(snapshot)

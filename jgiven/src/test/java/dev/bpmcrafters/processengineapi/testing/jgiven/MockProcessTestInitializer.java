@@ -75,8 +75,10 @@ public final class MockProcessTestInitializer implements ProcessTestInitializer 
       });
     when(startProcessApi.startProcess(any(StartProcessCommand.class)))
       .thenAnswer(invocation -> CompletableFuture.supplyAsync(() -> {
-        eventCollector.record(new ProcessEvent(
-          EventType.FLOW_NODE_START, "start", "startEvent", "order", 0L));
+        if (!"false".equals(request.getConfiguration().get("coverage"))) {
+          eventCollector.record(new ProcessEvent(
+            EventType.FLOW_NODE_START, "start", "startEvent", "order", 0L));
+        }
         return process;
       }));
     when(serviceTaskCompletionApi.completeTask(any(CompleteTaskCmd.class)))

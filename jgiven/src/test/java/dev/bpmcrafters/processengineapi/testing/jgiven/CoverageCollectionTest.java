@@ -91,6 +91,58 @@ class CoverageCollectionTest {
     assertThat(CoverageProbe.reports).hasSize(1);
   }
 
+  @Test
+  void skipsModelQueriesAndReportingWhenAdapterEmitsNoEvents() throws Exception {
+    var summary = new SummaryGeneratingListener();
+    var request = LauncherDiscoveryRequestBuilder.request()
+      .selectors(selectClass(UnsupportedScenario.class))
+      .configurationParameter("junit.jupiter.execution.parallel.enabled", "false")
+      .build();
+    try (var launcher = LauncherFactory.openSession()) {
+      launcher.getLauncher().registerTestExecutionListeners(summary);
+      launcher.getLauncher().execute(request);
+    }
+    assertThat(summary.getSummary().getFailures()).isEmpty();
+    assertThat(summary.getSummary().getTestsSucceededCount()).isEqualTo(1);
+    assertThat(NoCoverageProbe.reports).isZero();
+    var mocks = MockProcessTestInitializer.lastScenario();
+    verify(mocks.queryApi, never()).getProcessModelXml(anyString());
+    verify(mocks.context).close();
+  }
+
+  public static class NoCoverageProbe implements BeforeAllCallback, AfterEachCallback {
+    static int reports;
+
+    @Override
+    public void beforeAll(ExtensionContext context) {
+      reports = 0;
+      context.getRoot().getStore(ExtensionContext.Namespace.create(ProcessTestInitializerExtension.class))
+        .computeIfAbsent("coverageCollector", key -> new CoverageCollector(report -> {
+          reports++;
+          return Unit.INSTANCE;
+        }), CoverageCollector.class);
+    }
+
+    @Override
+    public void afterEach(ExtensionContext context) {
+      var store = context.getRoot().getStore(ExtensionContext.Namespace.create(ProcessTestInitializerExtension.class));
+      var collector = store.get("coverageCollector", CoverageCollector.class);
+      assertThat(collector).isNotNull();
+      assertThat(collector.events()).isEmpty();
+    }
+  }
+
+  @ExtendWith(NoCoverageProbe.class)
+  @UseProcessTestInitializer(qualifier = MockProcessTestInitializer.QUALIFIER,
+    configuration = "coverage=false")
+  static class UnsupportedScenario extends ProcessScenarioTest<
+    JavaProcessScenarioTest.JavaActionStage, JavaProcessScenarioTest.JavaAssertStage> {
+    @Test
+    void startsWithoutCoverage() {
+      given().processIsStartedByDefinition("order");
+    }
+  }
+
   /** Installs a capturing reporter before the production extension first requests its collector. */
   public static class CoverageProbe implements BeforeAllCallback, AfterEachCallback, AfterAllCallback {
     static final List<List<CoverageCollector.RecordedEvent>> reports = new ArrayList<>();

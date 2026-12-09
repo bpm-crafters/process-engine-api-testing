@@ -2,7 +2,9 @@ package dev.bpmcrafters.processengineapi.testing.bootstrap
 
 import java.time.Instant
 
-/** The only coverage API needed by event-producing logic. */
+/**
+ * Event collector for recording process execution events by the adapter.
+ */
 fun interface EventCollector {
   fun record(processEvent: ProcessEvent)
 }
@@ -13,7 +15,9 @@ enum class EventType {
   SEQUENCE_FLOW_TAKE
 }
 
-/** Minimal engine-independent payload for the coverage proof of concept. */
+/**
+ * Engine-independent process execution event.
+ */
 data class ProcessEvent(
   /**
    * Type of the event.

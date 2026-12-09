@@ -40,7 +40,9 @@ Its public packages make those responsibilities explicit:
 - `.coverage` contains invocation identities, run-level coverage collection, and the reporting
   lifecycle, JSON export, and a packaged standalone BPMN report frontend; it depends on core for
   event and model-query contracts and does not depend on JUnit or engine runtime libraries. JUnit context
-  binding and root-store ownership belong in `.jgiven`.
+  binding and root-store ownership belong in `.jgiven`. The integration always creates the root
+  collector and supplies an invocation-bound sink through the initialization request. Model
+  queries follow recorded events; closing a collector without events skips reporting.
 
 Adapter repositories own:
 
@@ -49,7 +51,7 @@ Adapter repositories own:
 - `META-INF/services` registration
 - engine-specific testing artifacts for customer use
 - querying scenario-specific BPMN XML through `ProcessTestQueryApi` and forwarding engine execution
-  events through the initializer-provided sink
+  events through the initialization request sink; adapters without coverage support emit no events
 
 The old adapter-side `adapter.*.testing` public stages are intended to be removed as a breaking change after the new library is introduced.
 

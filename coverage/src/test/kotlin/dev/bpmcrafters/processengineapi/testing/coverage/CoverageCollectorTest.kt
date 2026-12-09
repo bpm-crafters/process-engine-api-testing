@@ -62,16 +62,25 @@ class CoverageCollectorTest {
   }
 
   @Test
-  fun `closing an empty run still reports an immutable empty snapshot`() {
-    val reports = mutableListOf<List<CoverageCollector.RecordedEvent>>()
-    CoverageCollector { reports.add(it.events) }.use { collection ->
+  fun `closing a run without registered executions skips reporting`() {
+    var reports = 0
+    val collection = CoverageCollector { reports++ }
+    collection.close()
+    collection.close()
+    assertThat(reports).isZero()
+    assertThatThrownBy {
+      collection.forExecution(TestExecution("late", listOf(javaClass), javaClass.getDeclaredMethod("fixture")))
+    }.isInstanceOf(IllegalStateException::class.java)
+  }
+
+  @Test
+  fun `registered executions without events skip reporting`() {
+    var reports = 0
+    CoverageCollector { reports++ }.use { collection ->
+      collection.forExecution(TestExecution("empty", listOf(javaClass), javaClass.getDeclaredMethod("fixture")))
       assertThat(collection.events()).isEmpty()
-      assertThat(reports).isEmpty()
     }
-    assertThat(reports).hasSize(1)
-    assertThat(reports.single()).isEmpty()
-    assertThatThrownBy { (reports.single() as MutableList).clear() }
-      .isInstanceOf(UnsupportedOperationException::class.java)
+    assertThat(reports).isZero()
   }
 
   @Test
@@ -81,6 +90,8 @@ class CoverageCollectorTest {
       attempts++
       error("Report could not be written")
     }
+    collection.forExecution(TestExecution("test", listOf(javaClass), javaClass.getDeclaredMethod("fixture")))
+      .record(ProcessEvent(EventType.FLOW_NODE_START, "start", "startEvent", "order"))
     assertThatThrownBy { collection.close() }
       .isInstanceOf(IllegalStateException::class.java)
       .hasMessage("Report could not be written")

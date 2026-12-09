@@ -22,11 +22,4 @@ interface ProcessTestCapabilities {
    * @param duration amount of engine time to advance; must not be negative
    */
   fun timePasses(duration: Duration)
-
-  /**
-   * Returns whether this context supports collection of coverage events.
-   *
-   * @return `true` when test coverage is supported
-   */
-  fun supportsCoverageCollection(): Boolean
 }
