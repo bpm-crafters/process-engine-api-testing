@@ -14,6 +14,17 @@ import java.util.function.Predicate
 interface ProcessTestQueryApi : RestrictionAware {
 
   /**
+   * Returns detached BPMN XML for the model identified by [processModelKey] in this scenario's engine.
+   *
+   * Coverage retrieves models referenced by recorded events after each test, before closing its context.
+   * Implementations must resolve the model used by the scenario; ambiguous versions must not silently
+   * select an arbitrary version. Adapters supporting coverage should implement this query.
+   *
+   * @return the model XML, or `null` when it is unavailable or model retrieval is unsupported
+   */
+  fun getProcessModelXml(processModelKey: String): String? = null
+
+  /**
    * Returns the user-task snapshots matching the supplied criteria at the time of the call.
    *
    * @param taskDescriptionKey optional engine-agnostic user-task key

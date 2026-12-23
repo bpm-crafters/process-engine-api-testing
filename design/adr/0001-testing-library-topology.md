@@ -13,9 +13,10 @@ implementations.
 
 ## Decision
 
-Create a new library family `process-engine-api-testing` with three artifacts:
+Create a new library family `process-engine-api-testing` with these artifacts:
 
 - `process-engine-api-testing-core`
+- `process-engine-api-testing-coverage`
 - `process-engine-api-testing-jgiven`
 - `process-engine-api-testing-contract`
 
@@ -36,6 +37,12 @@ Its public packages make those responsibilities explicit:
 - `.config` contains polling and initializer-selection configuration
 - `.bootstrap` contains the initializer SPI and ServiceLoader resolution
 - `.jgiven` contains the JGiven/JUnit integration
+- `.coverage` contains invocation identities, run-level coverage collection, and the reporting
+  lifecycle, JSON export, and a packaged standalone BPMN report frontend; it depends on core for
+  event and model-query contracts and does not depend on JUnit or engine runtime libraries. JUnit context
+  binding and root-store ownership belong in `.jgiven`. The integration always creates the root
+  collector and supplies an invocation-bound sink through the initialization request. Model
+  queries follow recorded events; closing a collector without events skips reporting.
 
 Adapter repositories own:
 
@@ -43,6 +50,8 @@ Adapter repositories own:
 - concrete `ProcessTestContext` implementations
 - `META-INF/services` registration
 - engine-specific testing artifacts for customer use
+- querying scenario-specific BPMN XML through `ProcessTestQueryApi` and forwarding engine execution
+  events through the initialization request sink; adapters without coverage support emit no events
 
 The old adapter-side `adapter.*.testing` public stages are intended to be removed as a breaking change after the new library is introduced.
 

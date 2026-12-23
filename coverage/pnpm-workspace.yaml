@@ -1,0 +1,5 @@
+strictPeerDependencies: true
+allowBuilds:
+  '@tailwindcss/oxide': true
+minimumReleaseAgeExclude:
+  - lucide-preact@1.87.0
