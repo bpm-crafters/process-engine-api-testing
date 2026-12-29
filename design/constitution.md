@@ -93,6 +93,14 @@ scenario logic or exposing raw engine types to the contract.
 
 ## Project Boundaries
 
+Coverage collection keeps event producers independent of test-framework metadata. The test
+integration supplies an invocation-bound sink through initialization and aggregates events across
+the test run, including nested tests. Adapters without coverage support emit no events. Only
+models referenced by recorded events are queried; runs without events produce no report.
+Collection must not depend on a global mutable current test. Coverage reports retrieve needed
+BPMN snapshots through the scenario context before it closes and remain independent of engine
+runtime libraries. Event producers supply execution events only.
+
 - Decision testing is out of scope for v1.
 - Task subscription concepts are out of scope for the customer-facing DSL.
 - Process stop/cancel is out of scope until it exists as a proper engine-agnostic runtime API.

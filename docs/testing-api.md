@@ -81,15 +81,8 @@ Use these `ActionStage` methods to prepare a process and make an instance curren
 Payload and restrictions are optional for the start methods. Restrictions use the common
 Process Engine API restriction model and are passed to the adapter before any optional filtering.
 
-### Messages, signals, and time
-
-Use `messageIsCorrelated(messageName, correlation, payload, restrictions)` to deliver a BPMN
-message to a running process, and `signalIsSent(signalName, payload, restrictions)` to send a
-signal. Both refresh the current process snapshot after delivery.
-
-`timePasses(duration)` advances the engine clock for timer-based scenarios. It is available only
-when the selected adapter reports `supportsTimeTravel()`. When it is supported, the method returns
-after the work made due by that elapsed time can be observed through the testing API.
+Use `messageIsCorrelated(...)` and `signalIsSent(...)` for messages and signals.
+`timePasses(duration)` requires `supportsTimeTravel()` and waits for due work to become observable.
 
 ### Task selection and actions
 
@@ -107,26 +100,14 @@ task:
 is applied after restrictions; it is useful when a key alone does not identify a task. An empty or
 ambiguous match is an assertion failure, rather than an arbitrary task choice.
 
-Once a task is selected, use one of these action methods:
+Complete selected tasks with `userTaskIsCompleted(payload)` or `externalTaskIsCompleted(payload)`.
+Both also accept a task key, restrictions, and predicate to select and complete in one step.
+Use `selectedUserTaskIsAssignedTo(assignee)` for assignment, `externalTaskHasFailed(reason, retries)`
+for failure, or `externalTaskIsCompletedWithError(...)` for a BPMN error.
 
-| Method | Purpose |
-| --- | --- |
-| `userTaskIsCompleted(payload)` | Complete the selected user task. |
-| `userTaskIsCompleted(taskDescriptionKey, payload, restrictions, predicate)` | Select and complete a user task in one step. |
-| `selectedUserTaskIsAssignedTo(assignee)` | Change the selected user task's assignee. |
-| `externalTaskIsCompleted(payload)` | Complete the selected external task. |
-| `externalTaskIsCompleted(taskDescriptionKey, payload, restrictions, predicate)` | Select and complete an external task in one step. |
-| `externalTaskIsCompletedWithError(errorCode, payload, errorMessage)` | Complete the selected external task by throwing a BPMN error. |
-| `externalTaskIsCompletedWithError(taskDescriptionKey, errorCode, payload, errorMessage, restrictions, predicate)` | Select and complete an external task by throwing a BPMN error in one step. |
-| `externalTaskHasFailed(reason, retries)` | Fail the selected external task with the remaining retry count. |
-
-### Payload methods
-
-`currentProcessPayloadIsUpdated(payload)` updates the current process payload.
-`selectedUserTaskPayloadIsUpdated(payload)` updates local payload values of the selected user
-task. To assert values, use `processPayloadContains(expectedPayload)` or
-`selectedTaskPayloadContains(expectedPayload)`. Both assertions require all supplied entries to
-match; they do not require the payload to contain only those entries.
+`currentProcessPayloadIsUpdated(payload)` and `selectedUserTaskPayloadIsUpdated(payload)` mutate
+payloads. `processPayloadContains(expected)` and `selectedTaskPayloadContains(expected)` check
+that all supplied entries match, allowing additional values.
 
 ## Outcome assertions
 
@@ -147,16 +128,8 @@ used deliberately: they make the assertions independent of an engine's internal 
 
 ## Extending the DSL
 
-Create non-final subclasses of `ActionStage` and `AssertStage` for business vocabulary. JGiven
-creates reporting subclasses at runtime, so Kotlin stages must be `open`. Generic methods remain
-available in those stages, while domain methods can translate business language into the same
-adapter-neutral operations.
-
-### Stages and domain abstractions
-
-Stages turn generic testing operations into business language. `ActionStage` owns events such as
-starts, completions, messages, and signals. `AssertStage` owns paths, completion, incidents,
-payload, and metadata assertions. `ProcessStage` supplies shared state, selection, and waits.
+Extend `ActionStage` for business events and `AssertStage` for outcomes. `ProcessStage` supplies
+shared state, selection, and waits. Keep stages non-final (`open` in Kotlin) for JGiven subclassing.
 
 === "Kotlin"
 
@@ -178,19 +151,33 @@ payload, and metadata assertions. `ProcessStage` supplies shared state, selectio
     }
     ```
 
-Keep changes caused by a BPMN refactoring inside these composed steps. Advanced stages can access
-the protected grouped context APIs, but use generic stage operations where possible to retain
-adapter-neutral semantics.
+Keep BPMN-specific details in business steps. Advanced stages can access the protected grouped
+`ProcessTestContext` for runtime clients, snapshot queries, assertions, payloads, capabilities,
+and diagnostics. Queries return snapshots; assertions own waiting and polling.
 
-For advanced cases, stages provide protected access to the grouped `ProcessTestContext`: runtime
-Process Engine API clients, snapshot queries, assertions, payload access, capabilities, and
-diagnostics. Query APIs return snapshots only; waiting and assertion semantics belong to the
-assertion API.
+Adapter maintainers can verify their integration with the reusable suites in
+`process-engine-api-testing-contract`, supplying initializer selection and BPMN resource mappings.
 
-## Verifying adapter support
+## Coverage reports
 
-Adapter maintainers can use `process-engine-api-testing-contract` as a test dependency. It
-contains abstract compatibility suites for user-task paths, user-task assignment, messages and
-signals, timers, external tasks, and alternate starts. A concrete adapter test selects its
-initializer and supplies a logical fixture mapping to its own BPMN resources. This verifies the
-adapter integration without exposing engine types in the shared contract.
+The JUnit extension collects events supplied by adapters and writes a combined report after all
+test classes and nested tests finish. Adapters without coverage support emit no events. No
+recorded events means no model queries and no report.
+
+Files appear under `target/process-test-coverage`:
+
+- `report.html`: standalone offline viewer with BPMN highlighting, filtered by model, class, or
+  test invocation. Use **All tests** to restore combined coverage.
+- `report.json`: model XML and events with class/method identities for further processing.
+- `THIRD-PARTY-NOTICES.txt`: report frontend licenses.
+
+Set `-Dprocess-engine-api-testing.coverage.output-directory=...` to change the directory.
+Coverage counts unique visited flow nodes and sequence flows against the retrieved BPMN model.
+Missing XML is marked unavailable, with events preserved. Models without events are excluded;
+different XML under the same model key is rejected. Separate test JVMs need separate directories.
+
+Adapter initializers receive `request.eventCollector` and forward engine events to that sink
+when coverage is supported.
+Implement `ProcessTestQueryApi.getProcessModelXml(key)` to
+supply BPMN XML: the extension queries each invocation's referenced models before closing its
+context. The query defaults to `null` when retrieval is unsupported.
